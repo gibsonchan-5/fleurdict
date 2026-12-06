@@ -102,30 +102,26 @@ export function escapeHtml(text: string): string {
 }
 
 /**
- * Sanitize HTML to prevent XSS attacks
- * Removes script tags, event handlers, and dangerous protocols
+ * Render a single line of untrusted text as inline Markdown.
+ *
+ * The text is HTML-escaped first, so model output (or prompt-injected note
+ * content) can never become tags. Only the markup we generate here survives.
+ * Links are restricted to http(s) and always carry rel="noopener noreferrer".
  */
-export function sanitizeHTML(html: string): string {
-  // Remove script tags
-  let sanitized = html.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
-  // Remove on* event handlers
-  sanitized = sanitized.replace(/\son\w+\s*=\s*["'][^"']*["']/gi, '');
-  // Remove javascript: protocol
-  sanitized = sanitized.replace(/href\s*=\s*["']javascript:[^"']*["']/gi, '');
-  // Remove data: protocol in src (except images)
-  sanitized = sanitized.replace(/src\s*=\s*["']data:(?!image\/)[^"']*["']/gi, '');
-  return sanitized;
-}
+export function renderInlineMarkdown(text: string): string {
+  const escaped = escapeHtml(text);
 
-/**
- * Safely parse and append HTML string to a container element
- * Uses DOMParser to avoid innerHTML assignment (passes Obsidian review)
- */
-export function appendSafeHTML(container: HTMLElement, html: string): void {
-  const doc = new DOMParser().parseFromString(sanitizeHTML(html), 'text/html');
-  while (doc.body.firstChild) {
-    container.appendChild(doc.body.firstChild);
-  }
+  return escaped
+    .replace(/`([^`]+)`/g, '<code class="fleurdict-ai-code">$1</code>')
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+    .replace(/(?<!\*)\*([^*]+)\*(?!\*)/g, '<em>$1</em>')
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_match, label: string, url: string) => {
+      const decodedUrl = url.replace(/&amp;/g, '&');
+      if (!/^https?:\/\//i.test(decodedUrl)) {
+        return label;
+      }
+      return `<a href="${url}" target="_blank" rel="noopener noreferrer" class="fleurdict-ai-link">${label}</a>`;
+    });
 }
 
 /**

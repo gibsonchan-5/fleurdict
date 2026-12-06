@@ -7,7 +7,7 @@
 
 import { DictionaryEntry } from '../types';
 import { requestUrl } from 'obsidian';
-import { debugLog } from './debug';
+import { debugLog, logNetworkFailure } from './debug';
 
 // Use requestUrl as primary (no CORS issues in Electron), fetch as fallback
 async function httpGet(url: string): Promise<{ status: number; json: any }> {
@@ -64,7 +64,7 @@ export class YoudaoDictionaryAPI implements OnlineDictionarySource {
       }
       return entries;
     } catch (error) {
-      console.error('[FleurDict-DIAG] YoudaoDictionaryAPI error:', error);
+      logNetworkFailure('Youdao lookup', error);
       throw error;
     }
   }
@@ -244,7 +244,7 @@ export class FreeDictionaryAPI implements OnlineDictionarySource {
 
       return data.map((item: any) => this.parseEntry(item));
     } catch (error) {
-      console.error('FleurDict: FreeDictionaryAPI error:', error);
+      logNetworkFailure('Free Dictionary lookup', error);
       throw error;
     }
   }

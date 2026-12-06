@@ -13,6 +13,7 @@
 import { Menu } from 'obsidian';
 import { FleurDictSettings } from '../types';
 import { DictionaryEngine } from '../core/dictionary-engine';
+import { logNetworkFailure } from '../core/debug';
 import { DictPopup } from '../ui/dict-popup';
 import { isPhrase } from '../utils/helpers';
 
@@ -258,7 +259,7 @@ export class PdfSelectionHandler {
       this.startSelectionGuard();
       this.restoreSavedSelection();
     } catch (error) {
-      console.error('FleurDict PDF: Lookup failed:', error);
+      logNetworkFailure('PDF dictionary lookup', error);
       this.dictPopup.showError(word, '查询失败，请稍后重试');
     } finally {
       this.lookupInFlight = false;

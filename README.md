@@ -50,9 +50,25 @@ An elegant English dictionary plugin for Obsidian, providing word lookup, AI-pow
 
 - **密钥默认存入系统钥匙串**：AI API Key 与欧路 Token 保存在系统钥匙串（macOS 钥匙串 / Windows 凭据管理器），不会以明文写入 `data.json`
 - **可切换保存位置**：设置 > 密钥存储 可在“系统钥匙串”与“data.json”之间随时切换，切换时密钥自动搬运，无需重新填写
-  - **系统钥匙串**（默认，推荐）：密钥不会离开本机，也不会随 Obsidian Sync / iCloud / OneDrive 扩散。代价是密钥不随 vault 同步，**每台设备需要各自填写一次**
+  - **系统钥匙串**（默认，推荐）：在支持系统钥匙串的环境中，密钥不会离开本机，也不会随 Obsidian Sync / iCloud / OneDrive 扩散。代价是密钥不随 vault 同步，**每台设备需要各自填写一次**；若当前 Obsidian 版本或平台不支持系统钥匙串，插件会退回明文保存并在设置页与通知中明确提示
   - **data.json**：密钥随 vault 同步，多设备共用一份。代价是以明文保存在仓库中，并会随同步上传到云端
 - **默认不输出日志**：插件不会把查词内容、生词本词条或选中文本打印到控制台
+
+#### 数据流向与网络请求
+
+FleurDict 没有遥测、统计上报或崩溃上报。除下列功能外，插件不会发起网络请求：
+
+| 功能 | 目标服务 | 发送内容 | 触发方式 |
+| --- | --- | --- | --- |
+| 在线查词 | `dict.youdao.com`（有道词典） | 查询的单词或短语 | 查词时自动 |
+| 备用查词 | `api.dictionaryapi.dev`（Free Dictionary） | 查询的单词或短语 | 有道无结果时自动 |
+| 单词发音 | `dict.youdao.com` | 要发音的单词 | 点击发音按钮 |
+| 欧路同步 | `api.frdic.com` | OpenAPI Token、生词条目与分类 | 加入生词本 / 手动或自动同步 |
+| AI 翻译与详解 | 你配置的 AI 服务商（默认 DeepSeek） | API Key、选中的文本、选区所在行前后各 1 行的上下文 | 使用 AI 功能时 |
+
+- 有道与 Free Dictionary 通过 URL 传递查询词，这是这两家接口的固有形态；插件自身的日志不记录这些内容。
+- AI 功能不会发送整篇笔记：翻译时附带选区所在行前后各一行作为语境，「AI 详解」只发送选中文本与解释要求。
+- 所有请求均使用 HTTPS；若你把 AI Base URL 设为非本机的 HTTP 地址，插件会提示密钥与文本将以明文传输。
 
 ### 安装方式
 
@@ -133,9 +149,25 @@ An elegant English dictionary plugin for Obsidian, providing word lookup, AI-pow
 
 #### Privacy & Security
 - **Keys in the keychain by default**: Your API key and Eudic token are stored in the system keychain (macOS Keychain / Windows Credential Manager) and are never written to `data.json` in plain text
-- **Choose where keys live**: Settings → 密钥存储 switches between the keychain and `data.json` on the fly, carrying the existing keys over. The keychain never leaves your machine, so **each device needs its own paste**; `data.json` syncs with the vault across devices but keeps keys in clear text
+- **Choose where keys live**: Settings → 密钥存储 switches between the keychain and `data.json` on the fly, carrying the existing keys over. On platforms that provide a system keychain the key never leaves your machine, so **each device needs its own paste**; `data.json` syncs with the vault across devices but keeps keys in clear text. If the keychain is unavailable (older Obsidian builds or some mobile versions), the plugin falls back to clear text and tells you so in the settings and in a one-time notice
 - **No logs by default**: The plugin prints no user content (looked-up words, notebook entries, selected text) to the console
 - **Controllable highlights**: In-note vocabulary highlighting can be toggled on or off at any time in the settings
+
+#### Network requests
+
+FleurDict contains no telemetry, analytics or crash reporting. Apart from the features below, the plugin makes no network requests:
+
+| Feature | Service | Data sent | Trigger |
+| --- | --- | --- | --- |
+| Online lookup | `dict.youdao.com` (Youdao) | The word or phrase you look up | Automatically, when you look up a word |
+| Fallback lookup | `api.dictionaryapi.dev` (Free Dictionary) | The word or phrase you look up | Automatically, when Youdao returns nothing |
+| Pronunciation | `dict.youdao.com` | The word to pronounce | When you click the audio button |
+| Eudic sync | `api.frdic.com` | OpenAPI token, notebook entries and category | When you add a word, or on manual/automatic sync |
+| AI translation & explanation | The AI provider you configure (DeepSeek by default) | API key, selected text, and one line of context above and below the selection | When you use an AI feature |
+
+- Youdao and Free Dictionary receive the query word in the URL, which is how those APIs work; the plugin's own logs never record it.
+- AI features never send a whole note: translation includes one surrounding line above and below the selection, and "Explain" sends only the selected text plus the instruction.
+- Every request uses HTTPS. If you point the AI base URL at a non-loopback HTTP address, the plugin warns that the key and text will travel in clear text.
 
 ### Installation
 

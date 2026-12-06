@@ -104,7 +104,7 @@ export const DEFAULT_SETTINGS: FleurDictSettings = {
   aiProvider: 'deepseek',
   aiBaseUrl: 'https://api.deepseek.com/v1',
   aiApiKey: '',
-  aiModel: 'deepseek-chat',
+  aiModel: 'deepseek-flash',
   aiTemperature: 0.7,
   aiMaxTokens: 8092,
   aiStreaming: true,

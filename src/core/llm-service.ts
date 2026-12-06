@@ -28,6 +28,7 @@ export interface LLMChunk {
  */
 export class LLMService {
   private settings: FleurDictSettings;
+  private warnedInsecureBaseUrl = false;
 
   constructor(settings: FleurDictSettings) {
     this.settings = settings;
@@ -48,6 +49,59 @@ export class LLMService {
   }
 
   /**
+   * Build the Chat Completions endpoint and reject malformed / unsafe URLs.
+   * Plain HTTP is allowed only for loopback (local models); other HTTP hosts
+   * get a one-time warning because the API key and prompt travel in clear text.
+   */
+  private chatCompletionsUrl(): string {
+    const base = (this.settings.aiBaseUrl || '').trim().replace(/\/+$/, '');
+
+    let parsed: URL;
+    try {
+      parsed = new URL(base);
+    } catch {
+      throw new Error('AI Base URL 不是合法的 URL');
+    }
+
+    const isLoopback = ['localhost', '127.0.0.1', '::1'].includes(parsed.hostname);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      throw new Error('AI Base URL 仅支持 http(s)');
+    }
+    if (parsed.protocol === 'http:' && !isLoopback && !this.warnedInsecureBaseUrl) {
+      this.warnedInsecureBaseUrl = true;
+      console.warn('FleurDict: AI Base URL uses HTTP; API key and prompt are sent without TLS.');
+    }
+
+    return `${base}/chat/completions`;
+  }
+
+  /**
+   * Build the Chat Completions request body.
+   *
+   * `deepseek-flash` turns thinking mode on by default, which adds latency and
+   * makes temperature ineffective. The dictionary popup/translation flows were
+   * built around the old non-thinking `deepseek-chat` behaviour, so thinking is
+   * disabled explicitly on DeepSeek endpoints only - other OpenAI-compatible
+   * providers may reject an unknown `thinking` field.
+   */
+  private buildRequestBody(messages: ChatMessage[], stream: boolean): Record<string, unknown> {
+    const body: Record<string, unknown> = {
+      model: this.settings.aiModel,
+      messages,
+      temperature: this.settings.aiTemperature,
+      max_tokens: this.settings.aiMaxTokens,
+      stream,
+    };
+
+    const baseUrl = this.settings.aiBaseUrl || '';
+    if (this.settings.aiProvider === 'deepseek' || /(^|\.)deepseek\.com/i.test(baseUrl)) {
+      body.thinking = { type: 'disabled' };
+    }
+
+    return body;
+  }
+
+  /**
    * Send message and get full response
    */
   async sendMessage(messages: ChatMessage[]): Promise<string> {
@@ -55,7 +109,7 @@ export class LLMService {
       throw new Error('AI 未配置，请在设置中填写 API Key');
     }
 
-    const url = `${this.settings.aiBaseUrl.replace(/\/$/, '')}/chat/completions`;
+    const url = this.chatCompletionsUrl();
 
     try {
       const response = await requestUrl({
@@ -65,13 +119,7 @@ export class LLMService {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${this.settings.aiApiKey}`,
         },
-        body: JSON.stringify({
-          model: this.settings.aiModel,
-          messages,
-          temperature: this.settings.aiTemperature,
-          max_tokens: this.settings.aiMaxTokens,
-          stream: false,
-        }),
+        body: JSON.stringify(this.buildRequestBody(messages, false)),
       });
 
       if (response.status !== 200) {
@@ -101,7 +149,13 @@ export class LLMService {
       return new AbortController();
     }
 
-    const url = `${this.settings.aiBaseUrl.replace(/\/$/, '')}/chat/completions`;
+    let url: string;
+    try {
+      url = this.chatCompletionsUrl();
+    } catch (error) {
+      onError(error instanceof Error ? error : new Error(String(error)));
+      return new AbortController();
+    }
     const controller = new AbortController();
 
     // Use fetch for streaming (Obsidian's requestUrl doesn't support streaming well)
@@ -112,13 +166,7 @@ export class LLMService {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${this.settings.aiApiKey}`,
         },
-        body: JSON.stringify({
-          model: this.settings.aiModel,
-          messages,
-          temperature: this.settings.aiTemperature,
-          max_tokens: this.settings.aiMaxTokens,
-          stream: this.settings.aiStreaming,
-        }),
+        body: JSON.stringify(this.buildRequestBody(messages, this.settings.aiStreaming)),
         signal: controller.signal,
       });
 

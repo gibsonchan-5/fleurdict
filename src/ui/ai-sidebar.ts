@@ -9,10 +9,11 @@ import {
   Notice,
   MarkdownRenderer,
   Component,
+  sanitizeHTMLToDom,
 } from 'obsidian';
 import { LLMService, ChatMessage } from '../core/llm-service';
 import { FleurDictSettings } from '../types';
-import { sanitizeHTML, appendSafeHTML } from '../utils/helpers';
+import { escapeHtml } from '../utils/helpers';
 
 export const AI_SIDEBAR_VIEW_TYPE = 'fleurdict-ai-sidebar';
 
@@ -266,16 +267,16 @@ export class AISidebarView extends ItemView {
   private renderMessageContent(el: HTMLElement, content: string) {
     // Simple markdown rendering
     const html = this.simpleMarkdown(content);
-    // Sanitize HTML to prevent XSS attacks
     el.empty();
-    appendSafeHTML(el, sanitizeHTML(html));
+    el.appendChild(sanitizeHTMLToDom(html));
   }
 
   /**
    * Simple markdown to HTML
    */
   private simpleMarkdown(text: string): string {
-    let html = text;
+    // Escape first: everything below only ever adds our own tags.
+    let html = escapeHtml(text);
 
     // Code blocks
     html = html.replace(/```(\w*)\n([\s\S]*?)```/g, '<pre><code class="language-$1">$2</code></pre>');

@@ -36,3 +36,16 @@ export function debugLog(...args: unknown[]): void {
 export function debugWarn(...args: unknown[]): void {
   if (isDebugEnabled()) console.warn(...args);
 }
+
+/**
+ * 记录网络失败，但不输出 URL / 请求体 / 响应体。
+ *
+ * Obsidian 的 requestUrl 错误信息可能包含完整 URL，而查词 URL 里带有用户
+ * 选中的单词或短语。默认日志只保留状态码，完整错误仅在调试开关打开时输出。
+ */
+export function logNetworkFailure(label: string, error: unknown): void {
+  const err = error as { status?: number; response?: { status?: number } } | null;
+  const status = err?.status ?? err?.response?.status;
+  console.warn(`[FleurDict] ${label} failed${status ? ` (status ${status})` : ''}`);
+  debugLog(`[FleurDict-DIAG] ${label} error detail:`, error);
+}

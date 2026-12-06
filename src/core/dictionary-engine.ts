@@ -9,7 +9,7 @@ import {
   FleurDictSettings,
 } from '../types';
 import { YoudaoDictionaryAPI, FreeDictionaryAPI } from './online-dict';
-import { debugLog } from './debug';
+import { debugLog, logNetworkFailure } from './debug';
 import { normalizeWord } from '../utils/helpers';
 
 /**
@@ -38,23 +38,27 @@ export class DictionaryEngine {
 
   /**
    * Query a word - 先查有道，失败再查 Free Dictionary API
+   * sourceOverride：宿主插件（fleur-epub 查词桥接）可临时指定来源，
+   * 不改变用户设置；缓存键按来源区分，避免不同来源的结果互相覆盖。
    */
-  async query(word: string): Promise<DictionaryResult[]> {
+  async query(word: string, sourceOverride?: 'youdao' | 'free-dict' | 'both'): Promise<DictionaryResult[]> {
     const normalizedWord = normalizeWord(word);
+    const effectiveSource = sourceOverride || this.settings.dictionarySource || 'youdao';
+    const cacheKey = `${normalizedWord}::${effectiveSource}`;
     debugLog('[FleurDict-DIAG] Engine.query called for:', normalizedWord);
     debugLog('[FleurDict-DIAG] Settings dictionarySource:', this.settings.dictionarySource);
     debugLog('[FleurDict-DIAG] Settings cacheEnabled:', this.settings.cacheEnabled);
 
     // Check cache first
     if (this.settings.cacheEnabled) {
-      const cached = this.getCached(normalizedWord);
+      const cached = this.getCached(cacheKey);
       if (cached) {
         debugLog('[FleurDict-DIAG] Cache hit for:', normalizedWord);
         return [cached];
       }
     }
 
-    const source = this.settings.dictionarySource || 'youdao';
+    const source = effectiveSource;
     debugLog('[FleurDict-DIAG] Effective source:', source);
 
     // Source: 'youdao' (default)
@@ -65,11 +69,11 @@ export class DictionaryEngine {
         debugLog('[FleurDict-DIAG] Youdao returned', entries.length, 'entries');
         if (entries.length > 0) {
           const result: DictionaryResult = { source: 'youdao', entries };
-          if (this.settings.cacheEnabled) this.setCache(normalizedWord, result);
+          if (this.settings.cacheEnabled) this.setCache(cacheKey, result);
           return [result];
         }
       } catch (error) {
-        console.error('[FleurDict-DIAG] Youdao query failed:', error);
+        logNetworkFailure('Youdao query', error);
       }
     }
 
@@ -81,11 +85,11 @@ export class DictionaryEngine {
         debugLog('[FleurDict-DIAG] FreeDict returned', entries.length, 'entries');
         if (entries.length > 0) {
           const result: DictionaryResult = { source: 'free-dict', entries };
-          if (this.settings.cacheEnabled) this.setCache(normalizedWord, result);
+          if (this.settings.cacheEnabled) this.setCache(cacheKey, result);
           return [result];
         }
       } catch (error) {
-        console.error('[FleurDict-DIAG] FreeDict query failed:', error);
+        logNetworkFailure('Free Dictionary query', error);
       }
     }
 

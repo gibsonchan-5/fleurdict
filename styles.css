@@ -2971,3 +2971,45 @@ body.fleurdict-reading-mode .fleurdict-highlight-green {
   position: absolute;
   border-radius: 2px;
 }
+
+/* ============================================================================
+   AI Modal — scrollbar clearance
+   `.fleurdict-ai-render-area` is a nested scroll container, so the native
+   overlay scrollbar floated on top of the last characters. Styling the
+   scrollbar makes it take layout space, and the negative margin pulls it out
+   to the content card edge while the padding keeps text clear of it.
+   ============================================================================ */
+.fleurdict-ai-content {
+  overflow-x: hidden;
+}
+
+.fleurdict-ai-render-area {
+  min-width: 0;
+  /* .fleurdict-ai-content has 14px right padding; cancel it so the scrollbar
+     sits flush with the card edge instead of floating inside the text. */
+  margin-right: -14px;
+  padding-right: 14px;
+  overflow-x: hidden;
+  overflow-wrap: anywhere;
+}
+
+.fleurdict-ai-content::-webkit-scrollbar,
+.fleurdict-ai-render-area::-webkit-scrollbar {
+  width: 8px;
+}
+
+.fleurdict-ai-content::-webkit-scrollbar-track,
+.fleurdict-ai-render-area::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.fleurdict-ai-content::-webkit-scrollbar-thumb,
+.fleurdict-ai-render-area::-webkit-scrollbar-thumb {
+  background: var(--fleurdict-border);
+  border-radius: 4px;
+}
+
+.fleurdict-ai-content::-webkit-scrollbar-thumb:hover,
+.fleurdict-ai-render-area::-webkit-scrollbar-thumb:hover {
+  background: var(--fleurdict-text-tertiary);
+}

@@ -784,7 +784,8 @@ export class WordbookView extends ItemView {
 
       const now = new Date();
       const dateStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}-${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}`;
-      const fileName = `${folder}/生词本-${shortLabel}-${dateStr}.md`;
+      const exportBaseName = `生词本-${shortLabel}-${dateStr}`;
+      const fileName = `${folder}/${exportBaseName}.md`;
 
       const file = await this.app.vault.create(fileName, md);
       const leaf = this.app.workspace.getLeaf('tab');

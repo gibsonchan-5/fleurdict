@@ -51,6 +51,8 @@ export default class FleurDictPlugin extends Plugin {
   readingModeHandler!: ReadingModeHandler;
   /** Whether API keys can be kept in the system keychain on this build. */
   secretStorageAvailable = false;
+  /** Avoid spamming the fallback warning on every settings save. */
+  private secretFallbackWarned = false;
 
   /**
    * Where API keys are actually kept right now.
@@ -226,6 +228,24 @@ export default class FleurDictPlugin extends Plugin {
       this.settings as unknown as Record<string, unknown>,
       this.secretBackend,
     );
+
+    // scrubSecretsForPersistence keeps the plain-text value when the keychain
+    // write cannot be confirmed. Surface that instead of silently claiming the
+    // key is still in the keychain.
+    if (this.secretBackend === 'system') {
+      const persisted = data.settings as Record<string, unknown>;
+      const stillPlain = SECRET_FIELDS.some(
+        (field) => typeof persisted[field] === 'string' && (persisted[field] as string).length > 0,
+      );
+      if (stillPlain && !this.secretFallbackWarned) {
+        this.secretFallbackWarned = true;
+        new Notice(
+          'FleurDict：系统钥匙串写入失败，密钥仍以明文保存在 data.json，请检查系统钥匙串权限后重新保存。',
+          10000,
+        );
+      }
+    }
+
     // Older versions also wrote flat copies at the top level, which are never
     // read back. Drop the secret ones so they cannot linger as plain text.
     for (const field of SECRET_FIELDS) {
@@ -291,7 +311,6 @@ export default class FleurDictPlugin extends Plugin {
         await this.addToWordbook(word);
       })
     );
-
     // AI detail
     this.registerEvent(
       this.app.workspace.on('fleurdict:ai-detail', (word: string) => {
@@ -323,8 +342,11 @@ export default class FleurDictPlugin extends Plugin {
 
   /**
    * Add a word to wordbook
+   * 公开方法：宿主插件（fleur-epub 查词桥接）直接调用以复用完整管线
+   * （查释义、写词库、刷新高亮、同步欧路）。context 由调用方传入——
+   * iframe 内的选区（如 EPUB 阅读器）在宿主 window 上取不到，必须显式传递。
    */
-  private async addToWordbook(word: string) {
+  async addToWordbook(word: string, contextOverride?: string) {
     try {
       // Query dictionary for meaning
       const results = await this.dictEngine.query(word);
@@ -353,9 +375,9 @@ export default class FleurDictPlugin extends Plugin {
         }
       }
 
-      // Get context from current selection
+      // Get context: 优先用调用方传入的（iframe 选区），否则取当前 window 选区
       const selection = window.getSelection();
-      const context = selection?.toString().trim() || undefined;
+      const context = contextOverride?.trim() || selection?.toString().trim() || undefined;
 
       // Add to local wordbook
       await this.wordbookManager.addEntry(word, meaning, phonetic, context, undefined, audioUrlUK, audioUrlUS, phoneticUK, phoneticUS);
@@ -379,8 +401,13 @@ export default class FleurDictPlugin extends Plugin {
         console.warn('FleurDict: highlight refresh failed:', refreshError);
       }
 
-      // Sync to Eudic if enabled
-      if (this.settings.eudicEnabled && this.settings.eudicToken) {
+      // Sync to Eudic automatically only in "auto" mode. Manual mode must
+      // wait for the explicit "本地 → 欧路" button in settings.
+      const autoSyncEudic = this.settings.eudicEnabled
+        && !!this.settings.eudicToken
+        && this.settings.eudicSyncMode === 'auto';
+
+      if (autoSyncEudic) {
         try {
           await this.eudicService.addWord(word, context);
           new Notice(`✓ "${word}" 已加入生词本并同步到欧路`);
@@ -389,6 +416,8 @@ export default class FleurDictPlugin extends Plugin {
           const errMsg = e instanceof Error ? e.message : String(e);
           new Notice(`✓ "${word}" 已加入本地生词本（欧路同步失败：${errMsg}）`, 6000);
         }
+      } else if (this.settings.eudicEnabled && this.settings.eudicToken) {
+        new Notice(`✓ "${word}" 已加入生词本（手动同步模式，未推送到欧路）`);
       } else {
         new Notice(`✓ "${word}" 已加入生词本`);
       }
@@ -396,6 +425,25 @@ export default class FleurDictPlugin extends Plugin {
       console.error('FleurDict: Failed to add to wordbook:', error);
       new Notice(`加入生词本失败：${error}`);
     }
+  }
+
+  /**
+   * 宿主插件公开 API：在指定宿主坐标（贴选区）弹出查词窗。
+   * 供 fleur-epub 等插件在 iframe 选区场景下复用查词管线；
+   * source 可临时覆盖用户的词典来源设置（不改设置），回调可覆盖默认按钮行为。
+   * 返回 true 表示弹窗已展示（含「未找到释义」错误窗）。
+   */
+  async lookupWordAt(
+    word: string,
+    x: number,
+    y: number,
+    opts?: {
+      source?: 'youdao' | 'free-dict' | 'both';
+      onAddToWordbook?: () => void;
+      onAIDetail?: () => void;
+    }
+  ): Promise<boolean> {
+    return this.selectionHandler.lookupWordAt(word, x, y, opts);
   }
 
   /**
@@ -513,7 +561,8 @@ export default class FleurDictPlugin extends Plugin {
 
       const now = new Date();
       const dateStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}-${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}`;
-      const fileName = `${folder}/生词本-全部-${dateStr}.md`;
+      const exportBaseName = `生词本-全部-${dateStr}`;
+      const fileName = `${folder}/${exportBaseName}.md`;
 
       const file = await this.app.vault.create(fileName, md);
       const leaf = this.app.workspace.getLeaf('tab');
@@ -542,6 +591,19 @@ export default class FleurDictPlugin extends Plugin {
       if (leaf) {
         await leaf.setViewState({ type: AI_SIDEBAR_VIEW_TYPE, active: true });
         workspace.revealLeaf(leaf);
+      }
+    }
+  }
+
+  /**
+   * Refresh every open wordbook view, so external imports (Eudic sync,
+   * bulk restore) show up without reopening the pane.
+   */
+  refreshWordbookViews() {
+    for (const leaf of this.app.workspace.getLeavesOfType(WORDBOOK_VIEW_TYPE)) {
+      const view = leaf.view as WordbookView;
+      if (typeof view.refresh === 'function') {
+        view.refresh();
       }
     }
   }

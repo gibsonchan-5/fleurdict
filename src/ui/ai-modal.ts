@@ -3,10 +3,10 @@
  * Modal for displaying AI translation and detailed explanations
  */
 
-import { App, Modal, Plugin, Notice } from 'obsidian';
+import { App, Modal, Plugin, Notice, sanitizeHTMLToDom } from 'obsidian';
 import { LLMService, ChatMessage } from '../core/llm-service';
 import { FleurDictSettings } from '../types';
-import { sanitizeHTML, appendSafeHTML } from '../utils/helpers';
+import { renderInlineMarkdown } from '../utils/helpers';
 
 /**
  * AI Modal - displays AI-generated content with streaming support.
@@ -136,6 +136,17 @@ export class AIModal extends Modal {
 
     // Button container
     const buttonContainer = contentEl.createDiv('fleurdict-ai-buttons');
+
+    // AI 详解按钮（仅翻译模式：点击后对原文整句进行详解）
+    let detailButton: HTMLButtonElement | undefined;
+    if (this.title === 'AI 翻译' && this.originalText) {
+      detailButton = buttonContainer.createEl('button', { text: '✨ AI 详解' });
+      detailButton.addClass('fleurdict-ai-btn');
+      detailButton.onclick = () => {
+        this.close();
+        void showAIDetail(this.app, this.settings, this.llmService, this.originalText!, undefined, this.plugin);
+      };
+    }
 
     // Copy button
     this.copyButton = buttonContainer.createEl('button', { text: '复制' });
@@ -377,18 +388,13 @@ export class AIModal extends Modal {
     if (inList) { htmlLines.push('</ul>'); }
     if (inTable) { htmlLines.push('</tbody></table>'); }
 
-    const safeHtml = sanitizeHTML(htmlLines.join(''));
+    const safeHtml = htmlLines.join('');
     this.renderAreaEl.empty();
-    appendSafeHTML(this.renderAreaEl, safeHtml);
+    this.renderAreaEl.appendChild(sanitizeHTMLToDom(safeHtml));
   }
 
   private inlineMarkdown(text: string): string {
-    return text
-      .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-      .replace(/(?<!\*)\*([^*]+)\*(?!\*)/g, '<em>$1</em>')
-      .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" class="fleurdict-ai-link">$1</a>')
-      .replace(/`([^`]+)`/g, '<code class="fleurdict-ai-code">$1</code>')
-      ;
+    return renderInlineMarkdown(text);
   }
 
   private async copyContent() {

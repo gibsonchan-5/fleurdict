@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.12] - 2026-12-06
+
+### Added
+- ✨ 新增宿主插件查词桥接 API：`lookupWordAt(word, x, y, opts?)` 供 fleur-epub 等插件在 iframe 选区场景复用查词管线——按指定坐标贴选区弹窗、可临时覆盖词典来源（有道 / Free Dictionary）、可覆盖「加入生词本 / AI 详解」按钮行为；`addToWordbook` 由私有改为公开，支持传入 iframe 选区上下文（自动查释义、刷新高亮、同步欧路的完整管线不变）
+
+### Changed
+- 🔧 `DictPopup` 新增 `forcePosition` 定位选项：强制贴点定位时忽略用户拖拽后记忆的弹窗位置
+- 🔧 `DictionaryEngine.query` 支持来源覆盖参数，缓存键按来源区分，不同来源结果互不串缓存
+- 🔧 AI 默认模型调整为 `deepseek-flash`，并在 DeepSeek 端点关闭思考模式，减少首字延迟
+- 🔧 移除「界面语言」设置项，界面文案跟随 Obsidian 语言
+
+### Fixed
+- 🐛 「手动同步」模式下向生词本添加单词时，不再自动推送到欧路；只有「自动同步」模式才会推送，手动模式会明确提示「未推送到欧路」
+- 🐛 欧路生词本拉取改为完整分页：此前只读取第一页，超出单页上限的词条会被漏掉；现在某页失败只停止该页，不再中断整体同步
+- 🐛 欧路同步完成后生词本视图自动刷新，无需手动重开
+- 🐛 AI 详解与 AI 侧栏在长回复下的滚动与高度计算
+
+### Security
+- 🔒 修复 AI 回复的 HTML 注入：模型输出先做 HTML 转义再套用 Markdown 标签，并改用 Obsidian 官方 `sanitizeHTMLToDom()` 净化，`<img onerror=…>`、`<svg/onload=…>`、`<script>` 等不再被当作标签执行
+- 🔒 AI 输出中的链接仅允许 `http(s)`，统一附加 `target="_blank" rel="noopener noreferrer"`，`javascript:` 与 `data:` 链接降级为纯文本
+- 🔒 网络请求失败时只记录操作名与 HTTP 状态码，不再输出可能包含查词内容的 URL
+- 🔒 自定义 AI Base URL 增加协议与主机校验：仅接受 `http(s)`，指向非本机 HTTP 地址时提示「密钥与选中文本将以明文传输」，非法地址在流式请求中也会走错误回调而不是静默失败
+- 🔒 系统钥匙串写入失败而回退到 `data.json` 明文保存时，弹出一次性提示，避免用户在不知情的情况下把密钥写进 vault
+
 ## [1.5.11] - 2026-09-17
 
 ### Added

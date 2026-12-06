@@ -167,11 +167,13 @@ export class EudicService {
   async getWords(
     categoryId: string = '0',
     page: number = 0,
-    pageSize: number = 100
+    pageSize: number = 100,
+    sort?: 'asc' | 'desc'
   ): Promise<EudicWord[]> {
     try {
+      const sortParam = sort ? `&sort=${sort}` : '';
       const res = await this.request<EudicWord[]>(
-        `/studylist/words?language=${this.settings.eudicLanguage}&category_id=${categoryId}&page=${page}&page_size=${pageSize}`
+        `/studylist/words?language=${this.settings.eudicLanguage}&category_id=${categoryId}&page=${page}&page_size=${pageSize}${sortParam}`
       );
       return res.data || [];
     } catch (error) {
@@ -345,14 +347,61 @@ export class EudicService {
 
   /**
    * 从欧路同步单词到本地
+   *
+   * 欧路接口默认按添加时间升序返回，page=0 拿到的是最旧的一页；只取第一页
+   * 会让新词永远落在后面的页里。这里按 desc 分页拉全量（最多 51 页），
+   * 保证新词优先到达；单页失败时保留已取到的结果，不至于整次同步作废。
    */
   async syncEudicToLocal(): Promise<EudicWord[]> {
     if (!this.isConfigured()) {
       throw new Error('未配置欧路词典 API Token');
     }
 
+    const PAGE_SIZE = 100;
+    const MAX_PAGE = 50;
+    const categoryId = this.settings.eudicCategoryId || '0';
+    const words: EudicWord[] = [];
+    const seen = new Set<string>();
+    let failedPage: number | null = null;
+    let reachedLastPage = false;
+
     try {
-      const words = await this.getWords(this.settings.eudicCategoryId);
+      for (let page = 0; page <= MAX_PAGE; page++) {
+        let batch: EudicWord[];
+        try {
+          batch = await this.getWords(categoryId, page, PAGE_SIZE, 'desc');
+        } catch (error) {
+          // 第一页失败说明 Token/网络有问题，必须让调用方看到；
+          // 后续页失败则保留已取到的词，只记录页号（不含用户内容）。
+          if (page === 0) throw error;
+          failedPage = page;
+          console.warn(`[FleurDict] Eudic sync stopped at page ${page}:`, error);
+          break;
+        }
+
+        for (const word of batch) {
+          const key = (word.word || '').toLowerCase();
+          if (!key || seen.has(key)) continue;
+          seen.add(key);
+          words.push(word);
+        }
+
+        debugLog('[FleurDict-DIAG] Eudic page', page, 'returned', batch.length, 'words, total', words.length);
+
+        if (batch.length < PAGE_SIZE) {
+          reachedLastPage = true;
+          break;
+        }
+
+        // 给接口留出调用间隔，避免大词库连续请求被限流
+        await new Promise((resolve) => setTimeout(resolve, 300));
+      }
+
+      debugLog('[FleurDict-DIAG] Eudic sync finished:', words.length, 'words, failedPage:', failedPage);
+      if (!reachedLastPage && failedPage === null) {
+        console.warn(`[FleurDict] Eudic word list reached the ${MAX_PAGE}-page API limit; result may be incomplete.`);
+      }
+
       return words;
     } catch (error) {
       console.error('FleurDict: Failed to sync from Eudic:', error);

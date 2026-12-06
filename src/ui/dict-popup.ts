@@ -18,6 +18,12 @@ export interface DictPopupOptions {
   onAddToWordbook?: () => void;
   onAIDetail?: () => void;
   onClose?: () => void;
+  /**
+   * 强制使用 x/y 贴点定位（positionPopup 的 selection 模式），忽略用户拖拽后
+   * 记忆的弹窗位置。宿主插件（fleur-epub 查词桥接）按选区位置弹窗时使用，
+   * 避免弹窗落到上一次拖拽保存的旧位置。
+   */
+  forcePosition?: boolean;
 }
 
 /**
@@ -373,7 +379,8 @@ export class DictPopup {
     document.body.appendChild(this.container);
 
     // Apply saved position/size if available, otherwise use default positioning
-    if (this.settings.popupLeft != null && this.settings.popupTop != null) {
+    // forcePosition：宿主插件指定贴点定位时，跳过记忆位置
+    if (!options.forcePosition && this.settings.popupLeft != null && this.settings.popupTop != null) {
       this.applyPopupRect();
     } else {
       this.positionPopup(options.x, options.y);

@@ -254,6 +254,7 @@ export class FleurDictSettingTab extends PluginSettingTab {
                 }
               }
               new Notice(`✓ 从欧路同步了 ${added} 个新单词到本地`);
+              this.plugin.refreshWordbookViews();
             } catch (error) {
               new Notice(`同步失败：${error}`);
             }
@@ -298,6 +299,17 @@ export class FleurDictSettingTab extends PluginSettingTab {
             this.plugin.settings.aiBaseUrl = value;
             await this.plugin.saveSettings();
           });
+        text.inputEl.addEventListener('blur', () => {
+          const value = this.plugin.settings.aiBaseUrl.trim();
+          if (!value) return;
+          const isLocalHttp = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(\/|$)/i.test(value);
+          if (isLocalHttp || /^https:\/\//i.test(value)) return;
+          if (/^http:\/\//i.test(value)) {
+            new Notice('FleurDict：AI Base URL 使用 HTTP，API Key 与选中的文本会明文传输，建议改用 HTTPS。', 8000);
+          } else {
+            new Notice('FleurDict：AI Base URL 需要以 https:// 开头。', 8000);
+          }
+        });
       });
 
     new Setting(aiSection)
@@ -321,7 +333,7 @@ export class FleurDictSettingTab extends PluginSettingTab {
       .addText((text) => {
         this.aiModelText = text;
         text
-          .setPlaceholder('deepseek-chat')
+          .setPlaceholder('deepseek-flash')
           .setValue(this.plugin.settings.aiModel)
           .onChange(async (value) => {
             this.plugin.settings.aiModel = value;
@@ -622,20 +634,6 @@ export class FleurDictSettingTab extends PluginSettingTab {
           });
       });
 
-    // Language
-    new Setting(uiSection)
-      .setName('界面语言')
-      .addDropdown((dropdown) => {
-        dropdown
-          .addOption('zh-CN', '简体中文')
-          .addOption('en', 'English')
-          .setValue(this.plugin.settings.language)
-          .onChange(async (value) => {
-            this.plugin.settings.language = value as any;
-            await this.plugin.saveSettings();
-          });
-      });
-
     // Reading mode context menu
     new Setting(uiSection)
       .setName('阅读模式右键菜单')
@@ -784,7 +782,7 @@ export class FleurDictSettingTab extends PluginSettingTab {
     const presets: Record<string, { baseUrl: string; model: string }> = {
       deepseek: {
         baseUrl: 'https://api.deepseek.com/v1',
-        model: 'deepseek-chat',
+        model: 'deepseek-flash',
       },
       qwen: {
         baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
