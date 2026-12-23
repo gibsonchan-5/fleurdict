@@ -372,7 +372,7 @@ export class FleurDictSettingTab extends PluginSettingTab {
 
     new Setting(aiSection)
       .setName('流式输出')
-      .setDesc('启用 SSE 流式输出，实时显示 AI 回复')
+      .setDesc('启用 SSE 实时显示回复。若测试连接成功但详解提示 Failed to fetch，请关闭此项，改用 Obsidian 内置请求。')
       .addToggle((toggle) => {
         toggle
           .setValue(this.plugin.settings.aiStreaming)

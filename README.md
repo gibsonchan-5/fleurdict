@@ -27,7 +27,7 @@ An elegant English dictionary plugin for Obsidian, providing word lookup, AI-pow
 - **AI 详解**：一键获取单词的详细讲解，包括词源、记忆技巧、用法示例
 - **AI 翻译**：智能翻译选中的文本或整个句子
 - **多模型支持**：支持 DeepSeek、Qwen、GLM、SiliconFlow 等主流 AI 服务
-- **流式输出**：实时显示 AI 回复，无需等待完整响应
+- **流式输出**：实时显示 AI 回复。若连接测试成功但详解报 `Failed to fetch`，可关闭「流式输出」，使用与连接测试相同的 Obsidian 内置请求
 
 #### 生词本管理
 - **自动收录**：查询过的单词可一键加入生词本
@@ -129,7 +129,7 @@ FleurDict 没有遥测、统计上报或崩溃上报。除下列功能外，插�
 - **AI Explanation**: One-click detailed explanation including etymology, memory tips, and usage examples
 - **AI Translation**: Smart translation for selected text or full sentences
 - **Multi-model support**: Works with DeepSeek and other mainstream AI providers
-- **Streaming output**: Real-time display of AI responses
+- **Streaming output**: If the connection test succeeds but explanations fail with `Failed to fetch`, turn off streaming to use the same Obsidian request API as the test.
 
 #### Vocabulary Notebook
 - **Auto collection**: Add looked-up words to your notebook with one click

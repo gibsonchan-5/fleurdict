@@ -4,6 +4,7 @@
  */
 
 import { requestUrl } from 'obsidian';
+import { logNetworkFailure } from './debug';
 import { FleurDictSettings } from '../types';
 
 /**
@@ -130,7 +131,7 @@ export class LLMService {
       const data = response.json;
       return data.choices?.[0]?.message?.content || '';
     } catch (error) {
-      console.error('FleurDict: LLM request failed:', error);
+      logNetworkFailure('LLM request', error);
       throw error;
     }
   }
@@ -149,39 +150,31 @@ export class LLMService {
       return new AbortController();
     }
 
-    let url: string;
-    try {
-      url = this.chatCompletionsUrl();
-    } catch (error) {
-      onError(error instanceof Error ? error : new Error(String(error)));
-      return new AbortController();
-    }
     const controller = new AbortController();
-
-    // Use fetch for streaming (Obsidian's requestUrl doesn't support streaming well)
     try {
+      // Use the same transport as Test Connection when streaming is off.
+      // Never retry a failed streaming POST, as it may already have been billed.
+      if (!this.settings.aiStreaming) {
+        const content = await this.sendMessage(messages);
+        onChunk({ content, done: true });
+        onDone();
+        return controller;
+      }
+
+      const url = this.chatCompletionsUrl();
       const response = await fetch(url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${this.settings.aiApiKey}`,
         },
-        body: JSON.stringify(this.buildRequestBody(messages, this.settings.aiStreaming)),
+        body: JSON.stringify(this.buildRequestBody(messages, true)),
         signal: controller.signal,
       });
 
       if (!response.ok) {
         const errorText = await response.text();
         onError(new Error(`API 错误：${response.status} ${errorText}`));
-        return controller;
-      }
-
-      // Non-streaming response
-      if (!this.settings.aiStreaming) {
-        const data = await response.json();
-        const content = data.choices?.[0]?.message?.content || '';
-        onChunk({ content, done: true });
-        onDone();
         return controller;
       }
 
