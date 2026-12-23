@@ -8,6 +8,7 @@ import {
   WorkspaceLeaf,
   Notice,
   MarkdownRenderer,
+  MarkdownView,
   Component,
   sanitizeHTMLToDom,
 } from 'obsidian';
@@ -351,9 +352,7 @@ export class AISidebarView extends ItemView {
       const activeFile = this.app.workspace.getActiveFile();
       if (!activeFile) return '';
 
-      const view = this.app.workspace.getActiveViewOfType(
-        require('obsidian').MarkdownView
-      );
+      const view = this.app.workspace.getActiveViewOfType(MarkdownView);
       if (!view?.editor) return '';
 
       const editor = view.editor;

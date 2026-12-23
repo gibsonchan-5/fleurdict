@@ -31,8 +31,8 @@ export class ContextMenuManager {
    */
   register(): void {
     this.plugin.registerEvent(
-      this.plugin.app.workspace.on('editor-menu', (menu, editor, view) => {
-        this.buildMenu(menu, editor, view);
+      this.plugin.app.workspace.on('editor-menu', (menu, editor) => {
+        this.buildMenu(menu, editor);
       })
     );
   }

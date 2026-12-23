@@ -165,7 +165,6 @@ export class YoudaoDictionaryAPI implements OnlineDictionarySource {
           for (const subDef of subDefs) {
             posMap.get(pos)!.definitions.push({
               definition: subDef,
-              example: null,
               synonyms: [],
               antonyms: [],
             });

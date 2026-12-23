@@ -3,7 +3,7 @@
  * An elegant English dictionary plugin for Obsidian
  */
 
-import { Plugin, Notice, WorkspaceLeaf } from 'obsidian';
+import { Plugin, Notice, WorkspaceLeaf, type EventRef } from 'obsidian';
 import { FleurDictSettings, DEFAULT_SETTINGS } from './types';
 import { DictionaryEngine } from './core/dictionary-engine';
 import { WordbookManager } from './core/wordbook-manager';
@@ -32,6 +32,13 @@ import { FlashcardModal } from './ui/flashcard-modal';
 import { WordbookView, WORDBOOK_VIEW_TYPE } from './ui/wordbook-view';
 import { createWordHighlightPlugin, refreshAllEditorHighlights } from './features/word-highlighter';
 import { ReadingModeHandler } from './features/reading-mode-handler';
+
+declare module 'obsidian' {
+  interface Workspace {
+    on(name: 'fleurdict:add-to-wordbook' | 'fleurdict:ai-detail' | 'fleurdict:ai-translate', callback: (text: string) => void): EventRef;
+    on(name: 'fleurdict:start-flashcard' | 'fleurdict:export-wordbook', callback: () => void): EventRef;
+  }
+}
 
 /**
  * FleurDict Plugin
@@ -72,7 +79,7 @@ export default class FleurDictPlugin extends Plugin {
     await this.loadSettings();
 
     // Initialize core modules
-    this.dictEngine = new DictionaryEngine(this, this.settings);
+    this.dictEngine = new DictionaryEngine(this.settings);
     this.wordbookManager = new WordbookManager(this, this.settings);
     this.flashcardEngine = new FlashcardEngine();
     this.llmService = new LLMService(this.settings);
