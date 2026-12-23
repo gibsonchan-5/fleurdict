@@ -21,8 +21,7 @@ export class DictionaryEngine {
   private freeDictAPI: FreeDictionaryAPI;
   private cache: Map<string, { data: DictionaryResult; timestamp: number }>;
 
-  constructor(plugin: any, settings: FleurDictSettings) {
-    this.plugin = plugin;
+  constructor(settings: FleurDictSettings) {
     this.settings = { ...settings };
     this.youdaoAPI = new YoudaoDictionaryAPI();
     this.freeDictAPI = new FreeDictionaryAPI();

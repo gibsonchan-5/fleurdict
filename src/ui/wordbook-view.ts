@@ -9,7 +9,7 @@
  *   - none    → 不限范围（等同 all）
  */
 
-import { ItemView, WorkspaceLeaf, Menu, Modal, TFile, TFolder, Notice, setIcon } from 'obsidian';
+import { Setting, ItemView, WorkspaceLeaf, Menu, Modal, TFile, TFolder, Notice, setIcon } from 'obsidian';
 import { WordEntry, FleurDictSettings } from '../types';
 import { WordbookManager } from '../core/wordbook-manager';
 import { debugLog } from '../core/debug';
@@ -102,7 +102,7 @@ class ContextSearchModal extends Modal {
     }
 
     for (const folder of matchedFolders) {
-      if (folder.isRoot) continue;
+      if (folder.isRoot()) continue;
       this.renderItem(folder.name, folder.path, true, folder);
     }
     for (const file of matchedFiles) {
@@ -220,7 +220,7 @@ export class WordbookView extends ItemView {
     container.addClass('fleurdict-wordbook-view');
 
     // Register active-leaf-change listener: refresh when user switches notes
-    this.register(
+    this.registerEvent(
       this.app.workspace.on('active-leaf-change', () => {
         if (this.contextMode === 'active') {
           this.updateContextButtonLabel();
@@ -516,7 +516,7 @@ export class WordbookView extends ItemView {
     });
 
     // Meaning — parse POS labels and render as styled tags
-    let meaningEl: Element | null = null;
+    let meaningEl: HTMLElement | null = null;
     const displayMeaning = entry.meaning || '';
     if (displayMeaning) {
       meaningEl = entryEl.createEl('div', { cls: 'fleurdict-wordbook-meaning' });

@@ -11,7 +11,7 @@ An elegant English dictionary plugin for Obsidian, providing word lookup, AI-pow
 ### 核心功能
 
 #### 智能词典查询
-- **划词即查**：双击单词或划选短语，自动弹出词典释义
+- **划词即查**：双击单词查词。可在「外观与快捷键」中开启「划词自动查询」（默认关闭）
 - **多源聚合**：支持有道词典、Free Dictionary API、本地 JSON 词典、MDX 格式词典
 - **离线支持**：可导入本地词典文件，无网络也能查词
 - **智能缓存**：自动缓存查询结果，减少重复请求
@@ -27,7 +27,7 @@ An elegant English dictionary plugin for Obsidian, providing word lookup, AI-pow
 - **AI 详解**：一键获取单词的详细讲解，包括词源、记忆技巧、用法示例
 - **AI 翻译**：智能翻译选中的文本或整个句子
 - **多模型支持**：支持 DeepSeek、Qwen、GLM、SiliconFlow 等主流 AI 服务
-- **流式输出**：实时显示 AI 回复，无需等待完整响应
+- **流式输出**：实时显示 AI 回复。若连接测试成功但详解报 `Failed to fetch`，可关闭「流式输出」，使用与连接测试相同的 Obsidian 内置请求
 
 #### 生词本管理
 - **自动收录**：查询过的单词可一键加入生词本
@@ -102,8 +102,8 @@ FleurDict 没有遥测、统计上报或崩溃上报。除下列功能外，插�
 
 #### 2. 开始使用
 
-- **划词查词**：在编辑器中双击单词或划选短语
-- **PDF 查词**：直接在 PDF 阅读器中双击单词或划选短语，操作方式与笔记内完全一致
+- **划词查词**：开启划词自动查询后，在 Markdown 编辑或阅读模式下拖选 1–3 个英文单词（最多 64 个字符），会将选词发给所选在线词典。按住 Ctrl 再拖选可跳过查询
+- **PDF 查词**：在 PDF 阅读器中双击单词，或选中短语后使用右键菜单
 - **右键菜单**：右键点击选中的文本，选择“查词”、“AI 详解”、“加入生词本”
 - **侧栏视图**：点击左侧 ribbon 图标打开生词本或 AI 侧栏
 
@@ -114,7 +114,7 @@ FleurDict 没有遥测、统计上报或崩溃上报。除下列功能外，插�
 ### Features
 
 #### Smart Dictionary Lookup
-- **Click to look up**: Double-click a word or select a phrase to get instant definitions
+- **Click to look up**: Double-click a word or enable drag lookup in the appearance settings (off by default)
 - **Multi-source**: Supports Youdao, Eudic, Free Dictionary API, and more
 - **Smart caching**: Automatic caching to reduce redundant API calls
 
@@ -129,7 +129,7 @@ FleurDict 没有遥测、统计上报或崩溃上报。除下列功能外，插�
 - **AI Explanation**: One-click detailed explanation including etymology, memory tips, and usage examples
 - **AI Translation**: Smart translation for selected text or full sentences
 - **Multi-model support**: Works with DeepSeek and other mainstream AI providers
-- **Streaming output**: Real-time display of AI responses
+- **Streaming output**: If the connection test succeeds but explanations fail with `Failed to fetch`, turn off streaming to use the same Obsidian request API as the test.
 
 #### Vocabulary Notebook
 - **Auto collection**: Add looked-up words to your notebook with one click
@@ -197,8 +197,8 @@ Open Settings > FleurDict > AI Settings, enter your DeepSeek API Key to enable A
 
 #### 2. Start Using
 
-- **Look up words**: Double-click a word or select a phrase in the editor
-- **PDF lookup**: Double-click a word or select a phrase directly inside the PDF viewer
+- **Look up words**: With drag lookup enabled, selecting 1–3 English words (up to 64 characters) in Markdown editing or reading view sends the selection to the configured online dictionary. Hold Ctrl while dragging to skip the lookup.
+- **PDF lookup**: Double-click a word or right-click a selected phrase in the PDF viewer
 - **Right-click menu**: Right-click selected text for "Look up", "AI Explanation", "Add to Vocabulary"
 - **Sidebar**: Click the ribbon icon on the left to open the Vocabulary Notebook or AI sidebar
 

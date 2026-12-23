@@ -21,7 +21,6 @@ export class AIModal extends Modal {
   private originalText?: string;
   private plugin?: Plugin;
 
-  private contentEl: HTMLElement;
   private renderAreaEl: HTMLElement;
   private streamAbortController: AbortController | null = null;
   private fullContent = '';
@@ -93,7 +92,7 @@ export class AIModal extends Modal {
     titleLabel.addClass('fleurdict-ai-title-label');
 
     // Content area
-    this.contentEl = contentEl.createDiv('fleurdict-ai-content');
+    const body = contentEl.createDiv('fleurdict-ai-content');
     contentEl.addClass('fleurdict-ai-modal-content');
 
     // Resize handle
@@ -119,7 +118,7 @@ export class AIModal extends Modal {
 
     // Original text display (if provided)
     if (this.originalText) {
-      const originalEl = this.contentEl.createDiv('fleurdict-ai-original-text');
+      const originalEl = body.createDiv('fleurdict-ai-original-text');
       const label = originalEl.createSpan();
       label.textContent = '原文：';
       label.addClass('fleurdict-ai-original-label');
@@ -128,7 +127,7 @@ export class AIModal extends Modal {
     }
 
     // Dedicated render area for AI output
-    this.renderAreaEl = this.contentEl.createDiv('fleurdict-ai-render-area');
+    this.renderAreaEl = body.createDiv('fleurdict-ai-render-area');
 
     // Loading indicator
     const loadingEl = this.renderAreaEl.createDiv('fleurdict-ai-loading');

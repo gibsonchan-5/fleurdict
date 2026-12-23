@@ -60,7 +60,7 @@ export function createWordHighlightPlugin(
   /**
    * Extract the word at a CM6 document position.
    */
-  function getWordAtPos(doc: { sliceString: (from: number, to: number) => string }, pos: number): string | null {
+  function getWordAtPos(doc: { length: number; sliceString: (from: number, to: number) => string }, pos: number): string | null {
     // Get a generous window around the position
     const windowSize = 80;
     const start = Math.max(0, pos - windowSize);
@@ -103,7 +103,7 @@ export function createWordHighlightPlugin(
             if (!word) return;
 
             e.preventDefault();
-            selectionHandler.lookupWord(word);
+            selectionHandler.lookupWord(word, { x: e.clientX, y: e.clientY });
           };
           this.view.dom.addEventListener('dblclick', this.dblclickHandler, true);
         }

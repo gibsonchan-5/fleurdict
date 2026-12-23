@@ -74,7 +74,7 @@ export class ReadingModeHandler {
 
       evt.preventDefault();
       evt.stopPropagation();
-      this.selectionHandler.lookupWord(word);
+      this.selectionHandler.lookupWord(word, { x: evt.clientX, y: evt.clientY });
     };
 
     // 右键菜单拦截（仅预览模式下，且用户开启了阅读模式右键菜单）
@@ -188,7 +188,7 @@ export class ReadingModeHandler {
         item
           .setTitle('FleurDict 查词')
           .setIcon('book-open')
-          .onClick(() => this.selectionHandler.lookupWord(text));
+          .onClick(() => this.selectionHandler.lookupWord(text, { x, y }));
       });
 
       menu.addItem((item) => {
@@ -271,7 +271,7 @@ export class ReadingModeHandler {
     const container = view.containerEl;
     if (!container) return;
 
-    const previewEl = container.querySelector('.markdown-preview-view');
+    const previewEl = container.querySelector<HTMLElement>('.markdown-preview-view');
     if (!previewEl) return;
 
     this.highlightPreviewContainer(previewEl);
