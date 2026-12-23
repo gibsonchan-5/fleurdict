@@ -42,7 +42,7 @@ export interface FleurDictSettings {
   initialEaseFactor: number;
 
   // UI
-  popupPosition: 'selection' | 'right' | 'top';
+  popupPosition: 'selection' | 'right' | 'top' | 'saved';
   popupWidth: number;
   popupHeight?: number;
   popupLeft?: number;

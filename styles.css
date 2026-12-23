@@ -49,17 +49,6 @@ body.fleurdict-dragging {
 }
 
 /* ============================================================================
-   Overlay
-   ============================================================================ */
-
-.fleurdict-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 999;
-  background: transparent;
-}
-
-/* ============================================================================
    Dictionary Popup
    ============================================================================ */
 
@@ -70,8 +59,11 @@ body.fleurdict-dragging {
   border: 1px solid var(--fleurdict-border-subtle);
   border-radius: 14px;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.10), 0 4px 12px rgba(0, 0, 0, 0.06);
-  min-width: 290px;
-  max-height: 80vh;
+  box-sizing: border-box;
+  min-width: min(290px, 100vw - 32px);
+  max-width: calc(100vw - 32px);
+  max-height: min(80vh, 100vh - 32px);
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -450,6 +442,7 @@ body.fleurdict-dragging {
 
 /* Body — clean definitions */
 .fleurdict-popup-body {
+  overscroll-behavior: contain;
   padding: 14px 18px;
   overflow-y: auto;
   flex: 1 1 auto;
@@ -558,6 +551,7 @@ body.fleurdict-dragging {
 /* Footer — refined actions */
 .fleurdict-popup-footer {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   padding: 10px 16px;
   border-top: 1px solid var(--fleurdict-border-subtle);
@@ -619,8 +613,12 @@ body.fleurdict-dragging {
    ============================================================================ */
 
 .fleurdict-settings {
-  max-width: 720px;
-  padding: 24px 16px 32px;
+  /* The host already applies centering padding to .vertical-tab-content. */
+  width: 100%;
+  max-width: 860px;
+  margin-inline: auto;
+  container: fleurdict-settings / inline-size;
+  overflow-wrap: anywhere;
 }
 
 .fleurdict-settings-section {
@@ -657,9 +655,24 @@ body.fleurdict-dragging {
   font-size: 12.5px;
   color: var(--fleurdict-text-tertiary);
   line-height: 1.65;
-  max-width: 56ch;
-  margin: -6px 0 14px;
+  max-width: 100%;
+  margin: 0 0 14px;
   padding-left: 16px;
+}
+
+/* Keep section headings separate from interactive cards. */
+.fleurdict-settings .setting-item.setting-item-heading {
+  background: transparent;
+  border: 0;
+  padding: 0 0 0 12px;
+  margin: 0 0 12px;
+  border-inline-start: 3px solid var(--fleurdict-primary);
+  border-radius: 0;
+}
+
+.fleurdict-settings .setting-item-heading .setting-item-name {
+  font-size: 1.05em;
+  margin: 0;
 }
 
 /* Obsidian Setting items — card style */
@@ -687,9 +700,9 @@ body.fleurdict-dragging {
 }
 
 .fleurdict-settings .setting-item-info {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
-  padding-right: 12px;
+  padding: 0;
 }
 
 .fleurdict-settings .setting-item-name {
@@ -709,7 +722,9 @@ body.fleurdict-dragging {
 }
 
 .fleurdict-settings .setting-item-control {
-  flex-shrink: 0;
+  flex: 0 0 auto;
+  max-width: 52%;
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -757,62 +772,7 @@ body.fleurdict-dragging {
   box-shadow: 0 0 0 3px var(--fleurdict-primary-subtle);
 }
 
-/* Toggle — "light up" style: filled pill with on/off text, no sliding knob */
-.fleurdict-settings .checkbox-container {
-  position: relative !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  width: 52px !important;
-  height: 26px !important;
-  border-radius: 13px !important;
-  background: var(--fleurdict-border-subtle) !important;
-  border: none !important;
-  cursor: pointer !important;
-  transition: background 0.2s var(--fleurdict-ease) !important;
-  box-sizing: border-box !important;
-  transform: none !important;
-  zoom: normal !important;
-}
-
-.fleurdict-settings .checkbox-container::after {
-  content: '关' !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  width: auto !important;
-  height: auto !important;
-  top: 0 !important;
-  left: 0 !important;
-  right: 0 !important;
-  bottom: 0 !important;
-  position: absolute !important;
-  color: var(--fleurdict-text-tertiary) !important;
-  font-size: 11px !important;
-  font-weight: 500 !important;
-  line-height: 1 !important;
-  background: none !important;
-  border-radius: 0 !important;
-  box-shadow: none !important;
-  transform: none !important;
-  zoom: normal !important;
-  transition: none !important;
-}
-
-.fleurdict-settings .checkbox-container.is-enabled {
-  background: var(--fleurdict-primary) !important;
-}
-
-.fleurdict-settings .checkbox-container.is-enabled::after {
-  content: '开' !important;
-  color: #fff !important;
-}
-
-/* Hide Obsidian/Things native knob child element */
-.fleurdict-settings .checkbox-container > * {
-  display: none !important;
-}
-
+/* Use Obsidian's native toggles, including its focus and high-contrast styles. */
 /* Sliders */
 /* Slider — keep the value label compact, slider centered in its container */
 .fleurdict-settings input[type='range'] {
@@ -913,6 +873,57 @@ body.fleurdict-dragging {
 .fleurdict-settings .setting-item-control button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.fleurdict-settings .setting-item-control > * {
+  max-width: 100%;
+}
+
+.fleurdict-settings .setting-item-control:empty {
+  display: none;
+}
+
+.fleurdict-settings .setting-item:has(textarea) {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.fleurdict-settings .setting-item:has(textarea) .setting-item-control {
+  width: 100%;
+  max-width: none;
+  flex-wrap: nowrap;
+}
+
+.fleurdict-settings .setting-item-control textarea {
+  min-width: 0;
+  flex: 1;
+}
+
+@container fleurdict-settings (max-width: 560px) {
+  .fleurdict-settings .setting-item {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 12px;
+  }
+  .fleurdict-settings .setting-item-info {
+    flex: auto;
+    width: 100%;
+  }
+  .fleurdict-settings .setting-item-control {
+    width: 100%;
+    max-width: none;
+    justify-content: flex-start;
+  }
+  .fleurdict-settings .setting-item-control :is(input[type='text'], input[type='password'], input[type='number'], select, .dropdown) {
+    min-width: 0;
+    width: 100%;
+  }
+  .fleurdict-settings .setting-item-control button {
+    white-space: normal;
+    height: auto;
+  }
 }
 
 /* Collapse extra borders from stacked items */

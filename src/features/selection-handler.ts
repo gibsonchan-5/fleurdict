@@ -1,9 +1,10 @@
 /**
  * FleurDict - Selection Handler
- * Right-click triggered lookup
+ * Markdown dictionary lookup
  */
 
 import { MarkdownView } from 'obsidian';
+import { EditorView } from '@codemirror/view';
 import { FleurDictSettings } from '../types';
 import { debugLog, logNetworkFailure } from '../core/debug';
 import { DictionaryEngine } from '../core/dictionary-engine';
@@ -11,13 +12,59 @@ import { DictPopup } from '../ui/dict-popup';
 import { isPhrase, normalizeWord } from '../utils/helpers';
 
 /**
- * Selection handler - right-click triggered
+ * Selection handler for Markdown views
  */
 export class SelectionHandler {
   private plugin: any;
   private settings: FleurDictSettings;
   private dictEngine: DictionaryEngine;
   private dictPopup: DictPopup;
+  private requestId = 0;
+  private dragStart?: { root: HTMLElement; x: number; y: number };
+
+  private onMouseDown = (event: MouseEvent) => {
+    this.dragStart = undefined;
+    if (!(event.target instanceof Element) || event.target.closest('.fleurdict-popup')) return;
+    // A later interaction wins even when the previous network request is slow.
+    this.requestId++;
+    if (!this.settings.autoLookup || event.button !== 0 || event.detail > 1 ||
+        event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+    const root = this.markdownRoot(event.target);
+    if (root) this.dragStart = { root, x: event.clientX, y: event.clientY };
+  };
+
+  private markdownRoot(target: Element): HTMLElement | null {
+    if (target.closest('input, textarea, button, a, pre, code, .cm-inline-code, .HyperMD-codeblock, .textLayer, .markdown-embed, .metadata-container')) return null;
+    return target.closest<HTMLElement>('.markdown-source-view .cm-content, .markdown-reading-view .markdown-preview-view');
+  }
+
+  private onMouseUp = (event: MouseEvent) => {
+    const start = this.dragStart;
+    this.dragStart = undefined;
+    if (!start || !this.settings.autoLookup || event.button !== 0 || !(event.target instanceof Element)
+        || this.markdownRoot(event.target) !== start.root
+        || Math.hypot(event.clientX - start.x, event.clientY - start.y) < 4) return;
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || sel.rangeCount !== 1
+        || !start.root.contains(sel.anchorNode) || !start.root.contains(sel.focusNode)) return;
+    // CodeMirror may render only part of a long selection. Use its complete
+    // editor selection for validation rather than sending a visible fragment.
+    let text: string;
+    if (start.root.matches('.cm-content')) {
+      const view = EditorView.findFromDOM(start.root);
+      if (!view || view.state.selection.ranges.length !== 1) return;
+      const { from, to } = view.state.selection.main;
+      if (to - from > 66) return;
+      text = view.state.sliceDoc(from, to).trim();
+    } else {
+      text = sel.toString().trim();
+    }
+    if (text.length > 64 || !/^[a-z]+(?:['’-][a-z]+)*(?: +[a-z]+(?:['’-][a-z]+)*){0,2}$/i.test(text)) return;
+    const range = sel.getRangeAt(0);
+    if (range.cloneContents().querySelector('code, pre, a, .cm-inline-code, .HyperMD-codeblock')) return;
+    const rect = range.getBoundingClientRect();
+    void this.lookupWord(text, { x: rect.left + rect.width / 2, y: rect.bottom });
+  };
 
   constructor(plugin: any, settings: FleurDictSettings, dictEngine: DictionaryEngine) {
     this.plugin = plugin;
@@ -27,11 +74,15 @@ export class SelectionHandler {
   }
 
   register(): void {
-    // No automatic event listeners - all triggered via context menu
+    document.addEventListener('mousedown', this.onMouseDown, true);
+    document.addEventListener('mouseup', this.onMouseUp, true);
   }
 
   unregister(): void {
-    this.dictPopup.close();
+    document.removeEventListener('mousedown', this.onMouseDown, true);
+    document.removeEventListener('mouseup', this.onMouseUp, true);
+    this.dragStart = undefined;
+    this.closePopup();
   }
 
   updateSettings(settings: FleurDictSettings): void {
@@ -59,8 +110,8 @@ export class SelectionHandler {
   /**
    * Lookup a word - show popup with dictionary results
    */
-  async lookupWord(word?: string): Promise<void> {
-    let queryWord = word;
+  async lookupWord(word?: string, point?: { x: number; y: number }): Promise<void> {
+    let queryWord: string | null | undefined = word;
     debugLog('FleurDict: lookupWord called with:', word);
 
     if (!queryWord) {
@@ -80,12 +131,13 @@ export class SelectionHandler {
       return;
     }
 
-    // Position: center of screen
-    const posX = window.innerWidth / 2;
-    const posY = window.innerHeight / 2;
+    const id = ++this.requestId;
+    const posX = point?.x ?? window.innerWidth / 2;
+    const posY = point?.y ?? window.innerHeight / 2;
 
     try {
       const results = await this.dictEngine.query(queryWord);
+      if (id !== this.requestId) return;
       debugLog('FleurDict: Query results:', results);
 
       if (results.length === 0 || results[0].entries.length === 0) {
@@ -112,6 +164,7 @@ export class SelectionHandler {
       });
       debugLog('FleurDict: Popup shown with results');
     } catch (error) {
+      if (id !== this.requestId) return;
       logNetworkFailure('Dictionary lookup', error);
       this.dictPopup.showError(queryWord, '查询失败，请稍后重试');
     }
@@ -122,6 +175,7 @@ export class SelectionHandler {
   }
 
   closePopup(): void {
+    this.requestId++;
     this.dictPopup.close();
   }
 
@@ -143,8 +197,10 @@ export class SelectionHandler {
   ): Promise<boolean> {
     const queryWord = normalizeWord(word);
     if (!queryWord || !/[a-zA-Z]/.test(queryWord)) return false;
+    const id = ++this.requestId;
     try {
       const results = await this.dictEngine.query(queryWord, opts?.source);
+      if (id !== this.requestId) return false;
       if (!results.length || results[0].entries.length === 0) {
         this.dictPopup.showError(queryWord, '未找到该单词的释义');
         return true;
@@ -162,7 +218,7 @@ export class SelectionHandler {
       });
       return true;
     } catch (error) {
-      console.error('FleurDict: Host lookup failed:', error);
+      logNetworkFailure('Host lookup', error);
       return false;
     }
   }

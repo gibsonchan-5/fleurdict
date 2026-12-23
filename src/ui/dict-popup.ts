@@ -54,7 +54,7 @@ export class DictPopup {
   private settings: FleurDictSettings;
   private dictEngine: DictionaryEngine;
   private container: HTMLElement | null = null;
-  private overlay: HTMLElement | null = null;
+  private listeners: AbortController | null = null;
   private audio: HTMLAudioElement | null = null;
   private visible: boolean = false;
 
@@ -71,9 +71,6 @@ export class DictPopup {
   private containerStartWidth = 0;
   private containerStartHeight = 0;
   private isResizing = false;
-
-  // Outside click handler (for closing popup)
-  private outsideClickHandler: ((e: MouseEvent) => void) | null = null;
 
   constructor(plugin: Plugin, settings: FleurDictSettings, dictEngine: DictionaryEngine) {
     this.plugin = plugin;
@@ -102,30 +99,7 @@ export class DictPopup {
   }
 
   /**
-   * Apply saved position and size
-   */
-  private applyPopupRect(): void {
-    if (!this.container) return;
-    const l = this.settings.popupLeft;
-    const t = this.settings.popupTop;
-    const w = this.settings.popupWidth;
-    const h = this.settings.popupHeight;
-    if (l != null && t != null) {
-      this.container.style.setProperty('left', `${l}px`);
-      this.container.style.setProperty('top', `${t}px`);
-    }
-    // Restore saved width if available
-    if (w != null && w > 0) {
-      this.container.style.setProperty('width', `${w}px`);
-    }
-    // Restore saved height if available
-    if (h != null && h > 0) {
-      this.container.style.setProperty('height', `${h}px`);
-    }
-  }
-
-  /**
-   * Setup drag handlers — entire popup is draggable.
+   * Setup drag handlers — header and footer are draggable.
    * Document-level mousemove/mouseup are registered per-drag (on mousedown)
    * and cleaned up on mouseup, so every drag attempt works.
    */
@@ -140,7 +114,7 @@ export class DictPopup {
       // button/a/input/textarea treated a click on it as a drag; the drag
       // "ended" on mouseup and persisted geometry, which cascaded into
       // saveSettings() -> handler updateSettings() and tore the popup down.
-      if (target.closest(NO_DRAG_SELECTOR)) return;
+      if (e.button !== 0 || target.closest(NO_DRAG_SELECTOR) || target.closest('.fleurdict-popup-body')) return;
 
       e.preventDefault();
       // A drag only begins once the pointer actually moves (see threshold below).
@@ -175,12 +149,14 @@ export class DictPopup {
         // click inside the popup would write settings.
         if (this.isDragging) {
           this.isDragging = false;
+          this.keepInView();
           this.savePopupRect();
         }
       };
 
-      document.addEventListener('mousemove', onDragMove);
-      document.addEventListener('mouseup', onDragUp);
+      const signal = this.listeners?.signal;
+      document.addEventListener('mousemove', onDragMove, { signal });
+      document.addEventListener('mouseup', onDragUp, { signal });
     });
   }
 
@@ -218,12 +194,14 @@ export class DictPopup {
           this.isResizing = false;
           document.removeEventListener('mousemove', onResizeMove);
           document.removeEventListener('mouseup', onResizeUp);
+          this.keepInView();
           this.savePopupRect();
         }
       };
 
-      document.addEventListener('mousemove', onResizeMove);
-      document.addEventListener('mouseup', onResizeUp);
+      const signal = this.listeners?.signal;
+      document.addEventListener('mousemove', onResizeMove, { signal });
+      document.addEventListener('mouseup', onResizeUp, { signal });
     });
   }
 
@@ -233,8 +211,9 @@ export class DictPopup {
   show(word: string, results: DictionaryResult[], options: DictPopupOptions): void {
     // Always remove old DOM first to prevent duplicates
     this.close();
-    this.createOverlay();
     this.createPopup(word, results, options);
+    this.keepInView();
+    this.watchPopup();
     this.visible = true;
   }
 
@@ -267,8 +246,7 @@ export class DictPopup {
     const newBody = this.buildBody(word, results);
     body.replaceWith(newBody);
 
-    // Re-setup drag handlers (since header was recreated)
-    this.setupDrag();
+    this.keepInView();
   }
 
   /**
@@ -276,8 +254,9 @@ export class DictPopup {
    */
   showError(word: string, message: string): void {
     this.close();
-    this.createOverlay();
     this.createErrorPopup(word, message);
+    this.keepInView();
+    this.watchPopup();
     this.visible = true;
   }
 
@@ -308,46 +287,46 @@ export class DictPopup {
       this.container.remove();
       this.container = null;
     }
-    if (this.overlay) {
-      this.overlay.remove();
-      this.overlay = null;
-    }
-    // Remove document event listener if it exists
-    if (this.outsideClickHandler) {
-      document.removeEventListener('mousedown', this.outsideClickHandler, true);
-      this.outsideClickHandler = null;
-    }
+    if (this.isDragging) document.body.classList.remove('fleurdict-dragging');
+    this.isDragging = this.isResizing = false;
+    this.listeners?.abort();
+    this.listeners = null;
     this.visible = false;
   }
 
-  /**
-   * Create background overlay (transparent, for click-outside-to-close).
-   *
-   * Strategy: Use document-level mousedown in CAPTURE phase.
-   * This fires BEFORE Obsidian's bubble-phase handlers (e.g. reading view
-   * click handlers that position the cursor). By checking if the click
-   * target is inside the popup, we can close immediately on the first click.
-   *
-   * The overlay div is kept for visual purposes (it covers the screen area
-   * not covered by the popup, preventing interaction with underlying content
-   * while the popup is open) but the actual close logic uses the document handler.
-   */
-  private createOverlay(): void {
-    this.overlay = document.createElement('div');
-    this.overlay.addClass('fleurdict-overlay');
-    document.body.appendChild(this.overlay);
+  // Keep the editor hit-testable. A click outside closes the panel without
+  // consuming the first click of the next double-click or selection.
+  private watchPopup(): void {
+    if (!this.container) return;
+    this.listeners = new AbortController();
+    const { signal } = this.listeners;
+    document.addEventListener('mousedown', (event) => {
+      if (!this.container?.contains(event.target as Node)) this.close();
+    }, { capture: true, signal });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') this.close();
+    }, { signal });
+    window.addEventListener('resize', () => this.keepInView(), { signal });
 
-    // Capture-phase mousedown on document — fires before ANY bubble-phase handler
-    this.outsideClickHandler = (e: MouseEvent) => {
-      // Don't close if clicking inside the popup
-      if (this.container && this.container.contains(e.target as Node)) return;
-      // Close the popup
-      this.close();
-      // Prevent Obsidian from processing this click (e.g. cursor positioning)
-      e.preventDefault();
-      e.stopImmediatePropagation();
-    };
-    document.addEventListener('mousedown', this.outsideClickHandler, true);
+    // Let Chromium handle wheel and touch inertia over the body. Over fixed
+    // controls route only vertical wheel motion, preserving pinch zoom.
+    this.container.addEventListener('wheel', (event) => {
+      if (event.ctrlKey || !event.deltaY || event.defaultPrevented) return;
+      const body = this.container?.querySelector<HTMLElement>('.fleurdict-popup-body');
+      if (!body || body.contains(event.target as Node) || body.scrollHeight <= body.clientHeight) return;
+      const unit = event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? body.clientHeight
+        : event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
+      event.preventDefault();
+      body.scrollTop += event.deltaY * unit;
+    }, { passive: false, signal });
+  }
+
+  private keepInView(): void {
+    if (!this.container) return;
+    const { offsetWidth, offsetHeight, offsetLeft, offsetTop, style } = this.container;
+    const clamp = (value: number, limit: number) => Math.max(16, Math.min(value, limit - 16));
+    style.left = `${clamp(offsetLeft, window.innerWidth - offsetWidth)}px`;
+    style.top = `${clamp(offsetTop, window.innerHeight - offsetHeight)}px`;
   }
 
   /**
@@ -378,21 +357,23 @@ export class DictPopup {
     // Position and add to DOM
     document.body.appendChild(this.container);
 
-    // Apply saved position/size if available, otherwise use default positioning
-    // forcePosition：宿主插件指定贴点定位时，跳过记忆位置
-    if (!options.forcePosition && this.settings.popupLeft != null && this.settings.popupTop != null) {
-      this.applyPopupRect();
+    const { popupWidth, popupHeight, popupPosition, popupLeft, popupTop } = this.settings;
+    if (popupWidth > 0) this.container.style.width = `${popupWidth}px`;
+    if (popupHeight && popupHeight > 0) this.container.style.height = `${Math.max(300, popupHeight)}px`;
+    if (!options.forcePosition && popupPosition === 'saved' && popupLeft != null && popupTop != null) {
+      this.container.style.left = `${popupLeft}px`;
+      this.container.style.top = `${popupTop}px`;
     } else {
-      this.positionPopup(options.x, options.y);
+      this.positionPopup(options.x, options.y, options.forcePosition);
     }
 
-    // Setup drag handlers (entire popup draggable)
+    // Setup drag handlers
     this.setupDrag();
     
     // Setup resize handle (bottom-right corner, bidirectional)
     this.setupResize();
 
-    // Click outside to close
+    // Keep clicks on popup controls local to the popup.
     this.container.addEventListener('click', (e) => {
       e.stopPropagation();
     });
@@ -597,7 +578,7 @@ export class DictPopup {
         }
 
           // Synonyms
-          if (meaning.synonyms.length > 0) {
+          if (meaning.synonyms?.length) {
             const synSection = document.createElement('div');
             synSection.addClass('fleurdict-synonyms');
 
@@ -676,7 +657,7 @@ export class DictPopup {
   /**
    * Position the popup near the cursor
    */
-  private positionPopup(x: number, y: number): void {
+  private positionPopup(x: number, y: number, forcePosition = false): void {
     if (!this.container) return;
 
     // Use the actual rendered width of the popup (CSS-controlled), not the settings value
@@ -689,16 +670,18 @@ export class DictPopup {
     let left: number;
     let top: number;
 
-    if (this.settings.popupPosition === 'selection') {
+    if (forcePosition || this.settings.popupPosition === 'selection' || this.settings.popupPosition === 'saved') {
       left = x - popupWidth / 2;
       top = y + 10;
 
-      if (left < margin) left = margin;
-      if (left + popupWidth > windowWidth - margin) {
-        left = windowWidth - popupWidth - margin;
-      }
       if (top + popupHeight > windowHeight - margin) {
         top = y - popupHeight - 10;
+        // If neither side fits vertically, keep the word clear when possible.
+        if (top < margin) {
+          if (x + popupWidth + 10 <= windowWidth - margin) left = x + 10;
+          else if (x - popupWidth - 10 >= margin) left = x - popupWidth - 10;
+          top = y - popupHeight / 2;
+        }
       }
     } else if (this.settings.popupPosition === 'right') {
       left = windowWidth - popupWidth - margin;
