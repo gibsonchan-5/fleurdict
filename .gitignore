@@ -4,3 +4,6 @@ node_modules/
 .env
 .fleurdict/
 data.json
+
+# 本地开发计划 / 内部文档
+docs/plans/

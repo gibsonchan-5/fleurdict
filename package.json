@@ -8,7 +8,7 @@
     "build": "node esbuild.config.mjs production"
   },
   "keywords": ["obsidian", "plugin", "dictionary", "english", "vocabulary", "flashcard"],
-  "author": "gibsonchan5",
+  "author": "gibsonchan-5",
   "license": "MIT",
   "dependencies": {
     "@codemirror/view": "*",

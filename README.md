@@ -82,12 +82,12 @@ FleurDict 没有遥测、统计上报或崩溃上报。除下列功能外，插�
 
 1. 在 Obsidian 中安装 [BRAT](https://github.com/TfTHacker/obsidian42-brat) 插件
 2. 打开 BRAT 设置，点击 "Add Beta Plugin"
-3. 输入仓库地址：`gibsonchan5/fleurdict`
+3. 输入仓库地址：`gibsonchan-5/fleurdict`
 4. 点击 "Add Plugin" 完成安装
 
 #### 手动安装
 
-1. 从 [Releases](https://github.com/gibsonchan5/fleurdict/releases) 下载最新版本
+1. 从 [Releases](https://github.com/gibsonchan-5/fleurdict/releases) 下载最新版本
 2. 解压后将文件夹放入 Obsidian vault 的 `.obsidian/plugins/` 目录
 3. 在 Obsidian 设置中启用 FleurDict 插件
 
@@ -181,11 +181,11 @@ FleurDict contains no telemetry, analytics or crash reporting. Apart from the fe
 
 1. Install the [BRAT](https://github.com/TfTHacker/obsidian42-brat) plugin
 2. Open BRAT settings, click "Add Beta Plugin"
-3. Enter repository: `gibsonchan5/fleurdict`
+3. Enter repository: `gibsonchan-5/fleurdict`
 
 #### Manual Installation
 
-1. Download the latest release from [Releases](https://github.com/gibsonchan5/fleurdict/releases)
+1. Download the latest release from [Releases](https://github.com/gibsonchan-5/fleurdict/releases)
 2. Extract and copy the folder to `.obsidian/plugins/`
 3. Enable in Obsidian Settings > Community Plugins
 
@@ -244,8 +244,8 @@ Dictionary data sources used by this plugin:
 
 ## 联系方式 / Contact
 
-- GitHub: [@gibsonchan5](https://github.com/gibsonchan5)
-- Issues: [提交问题 / Report a bug](https://github.com/gibsonchan5/fleurdict/issues)
+- GitHub: [@gibsonchan-5](https://github.com/gibsonchan-5)
+- Issues: [提交问题 / Report a bug](https://github.com/gibsonchan-5/fleurdict/issues)
 
 ---
 
